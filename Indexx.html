@@ -1,0 +1,2136 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AZ | Sistema de Recuento y Verificación del Staff</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            az: {
+              bg: '#0b0e14',
+              panel: '#111622',
+              card: '#182030',
+              cardHover: '#1f293d',
+              border: '#263147',
+              blurple: '#5865F2',
+              blurpleHover: '#4752C4',
+              green: '#22c55e',
+              amber: '#eab308',
+              red: '#ef4444',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0b0e14;
+      color: #F9FAFB;
+      font-family: 'Inter', sans-serif;
+    }
+    /* Scrollbar estilizada */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0e14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #263147;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #374663;
+    }
+    .glass-panel {
+      background: rgba(17, 22, 34, 0.94);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(88, 101, 242, 0.25);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-[#5865F2] selection:text-white">
+  <!-- PANTALLA 1: LOGIN Y VERIFICACIÓN CON APP DE DISCORD -->
+  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#1b2347] via-[#0b0e14] to-[#07090e]">
+    <div class="max-w-xl w-full glass-panel rounded-3xl p-6 sm:p-8 shadow-2xl">
+      <!-- Cabecera Marca AZ -->
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#5865F2]/20 border border-[#5865F2]/50 text-[#5865F2] mb-4 shadow-lg shadow-[#5865F2]/15">
+          <i class="fa-brands fa-discord text-4xl"></i>
+        </div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#182030] border border-[#263147] text-xs font-semibold text-gray-300 mb-2">
+          <span class="w-2 h-2 rounded-full bg-[#22c55e] animate-pulse"></span>
+          ANTIZARALLOS • VERIFICACIÓN OAUTH2 DISCORD
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Sistema de Staff AZ</h1>
+        <p class="text-sm text-gray-400 mt-1.5">Verifica tu cuenta de Discord con la app oficial de AZ para acceder a tu rango y recuento semanal</p>
+      </div>
+
+      <!-- Flujo Principal: Verificar y entrar con App de Discord -->
+      <div class="space-y-4">
+        <div class="bg-[#182030] border border-[#263147] rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 text-sm font-bold text-white">
+              <i class="fa-solid fa-shield-check text-[#5865F2] text-lg"></i>
+              <span>Autenticación con App de Discord</span>
+            </div>
+            <span id="oauth-mode-pill" class="text-[11px] px-2.5 py-0.5 rounded-full font-semibold bg-[#5865F2]/15 text-[#8ea1ff] border border-[#5865F2]/30">
+              Scope: identify
+            </span>
+          </div>
+
+          <p class="text-xs text-gray-400 leading-relaxed">
+            Al pulsar <strong class="text-white">Verificar y entrar con Discord</strong>, se abrirá la autorización de tu App de Discord (<code class="text-[#8ea1ff]">discord.com/oauth2/authorize</code>) o se capturará el token de sesión para consultar <code class="text-[#8ea1ff]">/api/users/@me</code> y contrastar tu <strong>Discord ID / username</strong> con la lista blanca de AZ.
+          </p>
+
+          <button onclick="iniciarFlujoDiscordOAuth()" class="w-full py-3.5 px-4 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] active:scale-[0.99] text-white font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg shadow-[#5865F2]/30 transition">
+            <i class="fa-brands fa-discord text-xl"></i>
+            <span>Verificar y entrar con Discord</span>
+          </button>
+
+          <!-- Mensaje de rechazo / no autorizado / pendiente -->
+          <div id="discord-auth-feedback" class="hidden p-4 rounded-xl border text-xs space-y-2"></div>
+        </div>
+
+        <!-- Estado de conexión DB -->
+        <div class="flex items-center justify-between pt-1 text-xs text-gray-500">
+          <span id="db-status-login" class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-[#eab308]"></span> Conectando base de datos...
+          </span>
+          <span>v3.0 • AZ Antizarallos</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANTALLA 2: APLICACIÓN PRINCIPAL (DASHBOARD) -->
+  <div id="app-screen" class="hidden min-h-screen flex-col">
+    <!-- NAVBAR SUPERIOR -->
+    <header class="sticky top-0 z-30 bg-[#1F2937]/95 backdrop-blur border-b border-gray-700/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-16 gap-4">
+          <!-- Logo -->
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-[#5865F2] flex items-center justify-center text-white font-extrabold shadow-md shadow-[#5865F2]/20">
+              AZ
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-white text-base sm:text-lg tracking-tight">Antizarallos Staff</span>
+                <span id="header-sync-badge" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Sincronizado
+                </span>
+              </div>
+              <p class="text-xs text-gray-400 hidden sm:block">Panel de Control y Recuento Semanal</p>
+            </div>
+          </div>
+
+          <!-- Perfil Usuario Verificado con Avatar Discord -->
+          <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2.5 bg-[#0b0e14] border border-[#263147] rounded-xl px-3 py-1.5">
+              <img id="current-user-avatar" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="Avatar Discord"
+                onerror="this.onerror=null;this.src='https://cdn.discordapp.com/embed/avatars/0.png';"
+                class="w-8 h-8 rounded-full object-cover border border-[#5865F2]/50 bg-[#182030]" />
+              <div class="text-left">
+                <div class="flex items-center gap-1.5">
+                  <span id="current-user-name" class="text-xs sm:text-sm font-bold text-white">Usuario</span>
+                  <i id="current-user-verified-icon" class="fa-solid fa-circle-check text-[#22c55e] text-xs" title="Cuenta Discord Verificada"></i>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span id="current-user-discord" class="text-[11px] text-gray-400">@discord</span>
+                  <span class="text-gray-600">•</span>
+                  <span id="current-user-rank" class="text-[11px] font-semibold text-[#8ea1ff]">Rango</span>
+                  <span class="text-gray-600">•</span>
+                  <span id="current-user-team" class="text-[11px] font-semibold text-emerald-400">Equipo</span>
+                </div>
+              </div>
+            </div>
+
+            <button onclick="cerrarSesion()" title="Cambiar cuenta / Cerrar sesión" class="p-2.5 rounded-xl bg-[#182030] hover:bg-red-500/20 text-gray-300 hover:text-red-400 border border-[#263147] transition">
+              <i class="fa-solid fa-right-from-bracket"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- NAVEGACIÓN POR PESTAÑAS -->
+        <nav class="flex space-x-1 overflow-x-auto pb-2 pt-1 no-scrollbar" aria-label="Tabs">
+          <button onclick="cambiarTab('recuento')" id="tab-btn-recuento" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition bg-[#5865F2] text-white">
+            <i class="fa-solid fa-chart-column"></i>
+            <span>Recuento Semanal (AUX.AZ+)</span>
+          </button>
+
+          <button onclick="cambiarTab('registrar')" id="tab-btn-registrar" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition text-gray-400 hover:text-white hover:bg-gray-800">
+            <i class="fa-solid fa-plus-circle"></i>
+            <span>Registrar Actuación</span>
+          </button>
+
+          <button onclick="cambiarTab('validacion')" id="tab-btn-validacion" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition text-gray-400 hover:text-white hover:bg-gray-800">
+            <i class="fa-solid fa-clipboard-check"></i>
+            <span>Validación (LID.AZ+)</span>
+            <span id="badge-pendientes-nav" class="ml-1 px-2 py-0.5 text-xs font-bold rounded-full bg-[#F59E0B] text-gray-950">0</span>
+          </button>
+
+          <button onclick="cambiarTab('historial')" id="tab-btn-historial" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition text-gray-400 hover:text-white hover:bg-gray-800">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+            <span>Historial (AUX.AZ+)</span>
+          </button>
+
+          <button onclick="cambiarTab('staff')" id="tab-btn-staff" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition text-gray-400 hover:text-white hover:bg-gray-800">
+            <i class="fa-solid fa-users-gear"></i>
+            <span>Gestión Staff / Equipos</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <!-- =================================================================== -->
+      <!-- PESTAÑA 1: RECUENTO SEMANAL (AUX.AZ HACIA ARRIBA)                    -->
+      <!-- =================================================================== -->
+      <section id="tab-recuento" class="tab-content space-y-6">
+        <!-- Barra Superior: Selector de Semana (Lunes a Domingo) + Filtro de Equipo -->
+        <div class="bg-[#1F2937] border border-gray-700 rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 id="semana-label-principal" class="text-xl font-bold text-white">Semana Actual (En Curso)</h2>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#5865F2]/20 text-[#8ea1ff] border border-[#5865F2]/30">Lun — Dom</span>
+              <span id="badge-alcance-equipo-recuento" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Todos los Equipos</span>
+            </div>
+            <p id="semana-rango-fechas" class="text-xs sm:text-sm text-gray-400 mt-0.5">Calculando semana...</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filtro-equipo-recuento" onchange="renderizarRecuentoSemanal()" class="bg-[#111827] border border-gray-600 rounded-lg px-3 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-[#5865F2]">
+              <option value="TODOS">Todos los Equipos</option>
+              <option value="AZ_Alpha">AZ_Alpha</option>
+              <option value="AZ_Delta">AZ_Delta</option>
+              <option value="AZ_Omega">AZ_Omega</option>
+            </select>
+            <button type="button" onclick="cambiarSemana(-1)" class="p-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white transition" title="Semana anterior">
+              <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <input id="selector-fecha-semana" type="date" onchange="seleccionarSemanaPorFecha(this.value)"
+              class="bg-[#111827] border border-gray-600 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#5865F2]" />
+            <button type="button" onclick="cambiarSemana(1)" class="p-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white transition" title="Semana siguiente">
+              <i class="fa-solid fa-chevron-right"></i>
+            </button>
+            <button type="button" onclick="irSemanaActual()" class="px-3 py-2 rounded-lg bg-[#5865F2]/20 hover:bg-[#5865F2]/30 text-[#5865F2] text-xs font-bold transition">
+              Hoy
+            </button>
+          </div>
+        </div>
+
+        <!-- Tarjetas KPI Semanales -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-[#1F2937] border border-gray-700 rounded-2xl p-5 flex items-center justify-between relative overflow-hidden">
+            <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-[#22C55E]"></div>
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-gray-400">Aprobadas de la Semana</p>
+              <p id="kpi-validadas" class="text-3xl font-extrabold text-white mt-1">0</p>
+              <p class="text-xs text-[#22C55E] mt-1 font-medium"><i class="fa-solid fa-check-circle mr-1"></i>Contabilizadas en tabla</p>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-[#22C55E]/15 text-[#22C55E] flex items-center justify-center text-xl">
+              <i class="fa-solid fa-circle-check"></i>
+            </div>
+          </div>
+
+          <div class="bg-[#1F2937] border border-gray-700 rounded-2xl p-5 flex items-center justify-between relative overflow-hidden">
+            <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-[#F59E0B]"></div>
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-gray-400">Pendientes de Revisión</p>
+              <p id="kpi-pendientes" class="text-3xl font-extrabold text-white mt-1">0</p>
+              <p class="text-xs text-[#F59E0B] mt-1 font-medium"><i class="fa-solid fa-hourglass-half mr-1"></i>Esperando LID.AZ+</p>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-[#F59E0B]/15 text-[#F59E0B] flex items-center justify-center text-xl">
+              <i class="fa-solid fa-clock"></i>
+            </div>
+          </div>
+
+          <div class="bg-[#1F2937] border border-gray-700 rounded-2xl p-5 flex items-center justify-between relative overflow-hidden">
+            <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-[#EF4444]"></div>
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-gray-400">Invalidadas / Rechazadas</p>
+              <p id="kpi-invalidadas" class="text-3xl font-extrabold text-white mt-1">0</p>
+              <p class="text-xs text-[#EF4444] mt-1 font-medium"><i class="fa-solid fa-ban mr-1"></i>Excluidas del recuento</p>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-[#EF4444]/15 text-[#EF4444] flex items-center justify-center text-xl">
+              <i class="fa-solid fa-circle-xmark"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grid: Tabla General por Miembro + Ranking Semanal -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-[#1F2937] border border-gray-700 rounded-2xl overflow-hidden shadow-lg">
+            <div class="px-5 py-4 border-b border-gray-700 flex items-center justify-between">
+              <h3 class="font-bold text-white text-base flex items-center gap-2">
+                <i class="fa-solid fa-table-list text-[#5865F2]"></i>
+                <span>Desglose por Miembro del Staff</span>
+              </h3>
+              <span class="text-xs text-gray-400">Advertencias = Isla + Verbal</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-[#111827] text-gray-400 text-[11px] uppercase tracking-wider border-b border-gray-700">
+                    <th class="py-3.5 px-4 font-semibold">Miembro del Staff</th>
+                    <th class="py-3.5 px-3 font-semibold">Equipo</th>
+                    <th class="py-3.5 px-3 font-semibold">Rango</th>
+                    <th class="py-3.5 px-3 font-semibold text-center">Reportes Atendidos</th>
+                    <th class="py-3.5 px-3 font-semibold text-center">Baneos</th>
+                    <th class="py-3.5 px-3 font-semibold text-center">Advertencias Isla/Verbal</th>
+                    <th class="py-3.5 px-3 font-semibold text-center">Reclutamientos</th>
+                    <th class="py-3.5 px-4 font-semibold text-center text-white">Total Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-recuento-body" class="divide-y divide-gray-700/70 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="bg-[#1F2937] border border-gray-700 rounded-2xl overflow-hidden shadow-lg flex flex-col">
+            <div class="px-5 py-4 border-b border-gray-700 flex items-center justify-between">
+              <h3 class="font-bold text-white text-base flex items-center gap-2">
+                <i class="fa-solid fa-trophy text-[#F59E0B]"></i>
+                <span>Ranking Semanal</span>
+              </h3>
+              <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#5865F2]/20 text-[#5865F2] font-semibold">Top Actividad</span>
+            </div>
+            <div id="ranking-semanal-list" class="p-4 space-y-3 flex-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PESTAÑA 2: REGISTRAR ACTUACIÓN (TODOS LOS RANGOS VERIFICADOS)       -->
+      <!-- =================================================================== -->
+      <section id="tab-registrar" class="tab-content hidden max-w-2xl mx-auto">
+        <div class="bg-[#1F2937] border border-gray-700 rounded-2xl p-6 shadow-xl space-y-5">
+          <div class="border-b border-gray-700 pb-4">
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-file-circle-plus text-[#5865F2]"></i>
+              <span>Registrar Actuación del Staff</span>
+            </h2>
+            <p class="text-xs text-gray-400 mt-1">Cada actuación se registra individualmente con su archivo de prueba y queda <strong>PENDIENTE</strong> hasta validación de <strong>LID.AZ o superior</strong>.</p>
+          </div>
+
+          <div id="alerta-no-verificado" class="hidden p-4 rounded-xl bg-red-500/10 border border-red-500/40 text-red-300 text-xs flex items-center gap-3">
+            <i class="fa-solid fa-triangle-exclamation text-red-400 text-lg"></i>
+            <div>
+              <p class="font-bold">Cuenta de Discord No Verificada</p>
+              <p>Un rango administrativo (ADM.AZ+) debe verificar tu cuenta antes de poder enviar registros.</p>
+            </div>
+          </div>
+
+          <form id="form-registrar-actuacion" onsubmit="guardarActuacion(event)" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">1. Miembro del Staff *</label>
+              <select id="reg-miembro" required class="w-full bg-[#111827] border border-gray-600 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#5865F2]"></select>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">2. Tipo de Actuación *</label>
+                <select id="reg-tipo" required class="w-full bg-[#111827] border border-gray-600 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#5865F2]">
+                  <option value="SOPORTE ATENDIDO">SOPORTE ATENDIDO</option>
+                  <option value="BANEO">BANEO</option>
+                  <option value="ADVERTENCIA VERBAL">ADVERTENCIA VERBAL</option>
+                  <option value="ADVERTENCIA DE ISLA">ADVERTENCIA DE ISLA</option>
+                  <option value="RECLUTAMIENTO">RECLUTAMIENTO</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">3. ID Persona Implicada *</label>
+                <input id="reg-id-implicado" type="text" required placeholder="Ej: 4582 o ID Discord"
+                  class="w-full bg-[#111827] border border-gray-600 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#5865F2]" />
+              </div>
+            </div>
+
+            <!-- 4. Subida directa de archivo (foto, captura o vídeo) -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">4. Prueba de la Actuación (Subir Foto, Captura o Vídeo) *</label>
+              <label for="reg-prueba-file" id="dropzone-prueba" class="flex flex-col items-center justify-center w-full border-2 border-dashed border-gray-600 hover:border-[#5865F2] bg-[#111827] hover:bg-[#161f33] rounded-xl p-5 cursor-pointer transition">
+                <div id="prueba-placeholder" class="text-center space-y-1.5">
+                  <div class="w-11 h-11 rounded-xl bg-[#5865F2]/15 text-[#5865F2] flex items-center justify-center mx-auto text-lg">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                  </div>
+                  <p class="text-xs sm:text-sm font-semibold text-white">Haz clic para subir imagen, captura o vídeo</p>
+                  <p class="text-[11px] text-gray-400">PNG, JPG, WEBP, GIF, MP4 o WEBM (Se adjunta directamente al registro)</p>
+                </div>
+                <div id="prueba-preview-box" class="hidden w-full space-y-2">
+                  <div class="flex items-center justify-between bg-[#1F2937] px-3 py-2 rounded-lg border border-gray-700">
+                    <div class="flex items-center gap-2 truncate">
+                      <i class="fa-solid fa-file-image text-[#22c55e]"></i>
+                      <span id="prueba-file-name" class="text-xs font-semibold text-white truncate">archivo.png</span>
+                    </div>
+                    <button type="button" onclick="limpiarArchivoPrueba(event)" class="text-xs text-red-400 hover:text-red-300 font-bold px-2 py-0.5 rounded bg-red-500/10">
+                      Quitar
+                    </button>
+                  </div>
+                  <div id="prueba-media-preview" class="max-h-52 overflow-hidden rounded-lg border border-gray-700 flex items-center justify-center bg-black/40"></div>
+                </div>
+                <input id="reg-prueba-file" type="file" accept="image/*,video/*" onchange="manejarSeleccionArchivoPrueba(event)" class="hidden" />
+              </label>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">5. Observaciones (Opcional)</label>
+              <textarea id="reg-observaciones" rows="3" placeholder="Detalles adicionales de la intervención..."
+                class="w-full bg-[#111827] border border-gray-600 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#5865F2]"></textarea>
+            </div>
+
+            <button id="btn-submit-actuacion" type="submit" class="w-full py-3.5 px-4 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white font-bold text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-[#5865F2]/25">
+              <i class="fa-solid fa-paper-plane"></i>
+              <span>Enviar Actuación para Revisión</span>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PESTAÑA 3: VALIDACIÓN (LID.AZ HACIA ARRIBA)                         -->
+      <!-- =================================================================== -->
+      <section id="tab-validacion" class="tab-content hidden space-y-6">
+        <div class="bg-[#1F2937] border border-gray-700 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-gavel text-[#F59E0B]"></i>
+              <span>Panel de Validación (LID.AZ hacia arriba)</span>
+            </h2>
+            <p id="subtitulo-validacion-equipo" class="text-xs sm:text-sm text-gray-400 mt-0.5">
+              Valida los registros de tu equipo y aprueba o invalida cada actuación con su prueba adjunta.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filtro-equipo-validacion" onchange="renderizarValidacion()" class="bg-[#111827] border border-gray-600 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-[#5865F2]">
+              <option value="TODOS">Todos los Equipos</option>
+              <option value="AZ_Alpha">AZ_Alpha</option>
+              <option value="AZ_Delta">AZ_Delta</option>
+              <option value="AZ_Omega">AZ_Omega</option>
+            </select>
+            <label class="text-xs text-gray-400 font-semibold">Mostrar:</label>
+            <select id="filtro-vista-validacion" onchange="renderizarValidacion()" class="bg-[#111827] border border-gray-600 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-[#5865F2]">
+              <option value="PENDIENTE" selected>Solo Pendientes</option>
+              <option value="TODAS">Todas las Actuaciones</option>
+              <option value="VALIDADA">Solo Validadas</option>
+              <option value="INVALIDADA">Solo Invalidadas</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="aviso-solo-lectura-validacion" class="hidden p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-sm flex items-center gap-3">
+          <i class="fa-solid fa-lock text-amber-400 text-lg"></i>
+          <div>
+            <p class="font-bold">Acceso Restringido</p>
+            <p class="text-xs">Solo los miembros con rango <strong>LID.AZ o superior</strong> pueden validar actuaciones.</p>
+          </div>
+        </div>
+
+        <div id="lista-validacion-container" class="grid grid-cols-1 gap-4"></div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PESTAÑA 4: HISTORIAL COMPLETO                                       -->
+      <!-- =================================================================== -->
+      <section id="tab-historial" class="tab-content hidden space-y-5">
+        <div class="bg-[#1F2937] border border-gray-700 rounded-2xl p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+            <div>
+              <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-database text-[#5865F2]"></i>
+                <span>Historial Completo de Actuaciones</span>
+              </h2>
+              <p class="text-xs text-gray-400 mt-0.5">Archivo histórico permanente. Nunca se eliminan registros al cambiar de semana.</p>
+            </div>
+            <button onclick="exportarHistorialCSV()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-600 text-xs font-bold text-white transition">
+              <i class="fa-solid fa-file-csv text-[#22C55E] text-sm"></i>
+              <span>Exportar CSV</span>
+            </button>
+          </div>
+
+          <!-- Barra de 5 Filtros -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-[#111827] p-4 rounded-xl border border-gray-700">
+            <div>
+              <label class="block text-[11px] font-semibold uppercase text-gray-400 mb-1">Miembro del Staff</label>
+              <select id="hist-filtro-miembro" onchange="renderizarHistorial()" class="w-full bg-[#1F2937] border border-gray-600 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-[#5865F2]">
+                <option value="">Todos los miembros</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold uppercase text-gray-400 mb-1">Tipo de Actuación</label>
+              <select id="hist-filtro-tipo" onchange="renderizarHistorial()" class="w-full bg-[#1F2937] border border-gray-600 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-[#5865F2]">
+                <option value="">Todos los tipos</option>
+                <option value="SOPORTE ATENDIDO">SOPORTE ATENDIDO</option>
+                <option value="BANEO">BANEO</option>
+                <option value="ADVERTENCIA VERBAL">ADVERTENCIA VERBAL</option>
+                <option value="ADVERTENCIA DE ISLA">ADVERTENCIA DE ISLA</option>
+                <option value="RECLUTAMIENTO">RECLUTAMIENTO</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold uppercase text-gray-400 mb-1">Fecha / Semana</label>
+              <input id="hist-filtro-fecha" type="date" onchange="renderizarHistorial()" class="w-full bg-[#1F2937] border border-gray-600 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-[#5865F2]" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold uppercase text-gray-400 mb-1">Estado Validación</label>
+              <select id="hist-filtro-estado" onchange="renderizarHistorial()" class="w-full bg-[#1F2937] border border-gray-600 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-[#5865F2]">
+                <option value="">Todos los estados</option>
+                <option value="PENDIENTE">PENDIENTE</option>
+                <option value="VALIDADA">VALIDADA</option>
+                <option value="INVALIDADA">INVALIDADA</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold uppercase text-gray-400 mb-1">ID Persona Implicada</label>
+              <div class="flex gap-1.5">
+                <input id="hist-filtro-id" type="text" oninput="renderizarHistorial()" placeholder="Buscar ID..."
+                  class="w-full bg-[#1F2937] border border-gray-600 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#5865F2]" />
+                <button onclick="limpiarFiltrosHistorial()" title="Limpiar filtros" class="px-2.5 py-2 rounded-lg bg-gray-700 hover:bg-gray-600 text-gray-300 text-xs">
+                  <i class="fa-solid fa-rotate-left"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabla Historial -->
+        <div class="bg-[#1F2937] border border-gray-700 rounded-2xl overflow-hidden shadow-lg">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[#111827] text-gray-400 text-[11px] uppercase tracking-wider border-b border-gray-700">
+                  <th class="py-3.5 px-4">ID</th>
+                  <th class="py-3.5 px-3">Fecha y Hora</th>
+                  <th class="py-3.5 px-3">Miembro Staff</th>
+                  <th class="py-3.5 px-3">Equipo</th>
+                  <th class="py-3.5 px-3">Tipo Actuación</th>
+                  <th class="py-3.5 px-3">ID Implicado</th>
+                  <th class="py-3.5 px-3">Prueba</th>
+                  <th class="py-3.5 px-3">Estado</th>
+                  <th class="py-3.5 px-3">Revisado Por</th>
+                  <th class="py-3.5 px-4">Observaciones / Motivo</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-historial-body" class="divide-y divide-gray-700/70 text-xs">
+                <!-- Renderizado dinámico -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PESTAÑA 5: GESTIÓN DE STAFF, EQUIPOS Y RANGOS (LID.AZ+)             -->
+      <!-- =================================================================== -->
+      <section id="tab-staff" class="tab-content hidden space-y-6">
+        <!-- Banner informativo de jerarquía de permisos -->
+        <div id="banner-reglas-rango-staff" class="p-4 rounded-2xl bg-[#5865F2]/10 border border-[#5865F2]/30 text-xs text-gray-200 flex items-start gap-3">
+          <i class="fa-solid fa-sitemap text-[#8ea1ff] text-base mt-0.5"></i>
+          <div id="texto-reglas-rango-staff" class="leading-relaxed"></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Columna Izquierda: Formulario Alta Manual de Miembro + Config Discord -->
+          <div class="space-y-6">
+            <!-- Alta Manual de Miembro -->
+            <div class="bg-[#1F2937] border border-gray-700 rounded-2xl p-5 shadow-lg">
+              <h3 class="text-base font-bold text-white flex items-center gap-2 mb-4 pb-3 border-b border-gray-700">
+                <i class="fa-solid fa-user-plus text-[#5865F2]"></i>
+                <span>Añadir Miembro del Staff</span>
+              </h3>
+
+              <form id="form-nuevo-staff" onsubmit="agregarMiembroStaff(event)" class="space-y-3.5">
+                <div>
+                  <label class="block text-xs font-semibold text-gray-400 mb-1">Nombre / Nick en el Servidor *</label>
+                  <input id="staff-nombre" type="text" required placeholder="Ej: Kairo"
+                    class="w-full bg-[#111827] border border-gray-600 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#5865F2]" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-gray-400 mb-1">Usuario de Discord *</label>
+                  <input id="staff-discord-user" type="text" required placeholder="Ej: kairo_az"
+                    class="w-full bg-[#111827] border border-gray-600 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#5865F2]" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-gray-400 mb-1">ID de Discord (18 dígitos) *</label>
+                  <input id="staff-discord-id" type="text" required placeholder="Ej: 982341209841239012"
+                    class="w-full bg-[#111827] border border-gray-600 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#5865F2]" />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-gray-400 mb-1">Rango Oficial en AZ *</label>
+                    <select id="staff-rango" onchange="actualizarDisponibilidadEquipoEnForm()" required class="w-full bg-[#111827] border border-gray-600 rounded-xl px-3 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-[#5865F2]">
+                      <!-- Opciones filtradas dinámicamente según el rango del usuario actual -->
+                    </select>
+                  </div>
+
+                  <div>
+                    <label class="block text-xs font-semibold text-gray-400 mb-1">Equipo Asignado *</label>
+                    <select id="staff-equipo" required class="w-full bg-[#111827] border border-gray-600 rounded-xl px-3 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-[#5865F2]">
+                      <option value="AZ_Alpha">AZ_Alpha</option>
+                      <option value="AZ_Delta">AZ_Delta</option>
+                      <option value="AZ_Omega">AZ_Omega</option>
+                      <option value="GLOBAL">Global (3 Equipos)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-gray-400 mb-1">Estado Verificación Discord *</label>
+                  <select id="staff-verificado" class="w-full bg-[#111827] border border-gray-600 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#5865F2]">
+                    <option value="true">Verificado (Acceso Inmediato)</option>
+                    <option value="false">Pendiente de Verificar Cuenta</option>
+                  </select>
+                </div>
+
+                <button id="btn-add-staff" type="submit" class="w-full py-3 px-4 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white font-bold text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-[#5865F2]/20 mt-2">
+                  <i class="fa-solid fa-plus"></i>
+                  <span>Guardar Miembro en Lista Blanca</span>
+                </button>
+              </form>
+            </div>
+
+            <!-- Configuración OAuth2 Discord Real (Solo RESP.AZ+ y Cuenta 00) -->
+            <div id="card-oauth-admin" class="bg-[#1F2937] border border-gray-700 rounded-2xl p-5 shadow-lg">
+              <h3 class="text-sm font-bold text-white flex items-center gap-2 mb-3">
+                <i class="fa-brands fa-discord text-[#5865F2]"></i>
+                <span>Discord App OAuth2 (Integrado)</span>
+              </h3>
+              <p class="text-xs text-gray-400 mb-3 leading-relaxed">
+                El <strong>Application ID</strong> está integrado en el código fuente y el <strong>Redirect URI</strong> se adapta automáticamente al dominio actual. Asegúrate de tener esta URL añadida en <strong>Discord Developer Portal → OAuth2 → Redirects</strong>:
+              </p>
+              <div class="space-y-3">
+                <div>
+                  <label class="block text-[11px] font-semibold text-gray-400 mb-1">Discord Application ID (Fijo)</label>
+                  <input id="oauth-client-id" type="text" readonly value="1580666243084583017"
+                    class="w-full bg-[#111827] border border-gray-700 rounded-xl px-3 py-2 text-xs font-mono text-gray-300 cursor-not-allowed" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-gray-400 mb-1">Redirect URI Automático (Copiar para Discord Portal)</label>
+                  <div class="flex gap-2">
+                    <input id="oauth-redirect-uri" type="text" readonly
+                      class="w-full bg-[#111827] border border-gray-700 rounded-xl px-3 py-2 text-xs font-mono text-[#8ea1ff]" />
+                    <button type="button" onclick="copiarRedirectAutomatico()" class="px-3 py-2 rounded-xl bg-gray-700 hover:bg-gray-600 text-xs font-bold text-white transition whitespace-nowrap">
+                      <i class="fa-solid fa-copy mr-1"></i>Copiar
+                    </button>
+                  </div>
+                </div>
+                <button type="button" onclick="probarEnlaceOAuth()" class="w-full py-2 px-3 rounded-xl bg-[#5865F2]/20 hover:bg-[#5865F2]/30 text-[#8ea1ff] text-xs font-bold transition">
+                  Probar Autorización OAuth2 en Discord
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Columna Derecha: Tabla de Miembros Registrados -->
+          <div class="lg:col-span-2 bg-[#1F2937] border border-gray-700 rounded-2xl overflow-hidden shadow-lg flex flex-col">
+            <div class="px-5 py-4 border-b border-gray-700 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-white text-base flex items-center gap-2">
+                  <i class="fa-solid fa-id-card-clip text-[#22C55E]"></i>
+                  <span>Miembros Autorizados en AZ por Equipo</span>
+                </h3>
+                <p class="text-xs text-gray-400">Gestiona rangos inferiores, equipos (AZ_Alpha, AZ_Delta, AZ_Omega) y verificación Discord.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <select id="filtro-equipo-tabla-staff" onchange="renderizarTablaStaff()" class="bg-[#111827] border border-gray-600 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#5865F2]">
+                  <option value="TODOS">Todos los Equipos</option>
+                  <option value="AZ_Alpha">AZ_Alpha</option>
+                  <option value="AZ_Delta">AZ_Delta</option>
+                  <option value="AZ_Omega">AZ_Omega</option>
+                  <option value="GLOBAL">Global</option>
+                </select>
+                <button id="btn-restaurar-demo" onclick="restaurarDatosDemo()" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-600 text-xs text-gray-300 font-medium transition">
+                  <i class="fa-solid fa-wand-magic-sparkles mr-1 text-[#5865F2]"></i>Cargar Ejemplo
+                </button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto flex-1">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-[#111827] text-gray-400 text-[11px] uppercase tracking-wider border-b border-gray-700">
+                    <th class="py-3.5 px-4">Miembro</th>
+                    <th class="py-3.5 px-3">Cuenta Discord / ID</th>
+                    <th class="py-3.5 px-3">Equipo</th>
+                    <th class="py-3.5 px-3">Rango AZ</th>
+                    <th class="py-3.5 px-3 text-center">Estado Discord</th>
+                    <th class="py-3.5 px-4 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-staff-body" class="divide-y divide-gray-700/70 text-sm">
+                  <!-- Renderizado dinámico -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- TOASTS Y MODAL DE CONFIRMACIÓN / INVALIDACIÓN -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#1F2937] border border-gray-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <h3 id="modal-title" class="text-lg font-bold text-white">Confirmar Acción</h3>
+        <button type="button" onclick="cerrarModal()" class="text-gray-400 hover:text-white transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p id="modal-desc" class="text-xs sm:text-sm text-gray-300 leading-relaxed"></p>
+      <div id="modal-input-wrapper" class="hidden space-y-1.5">
+        <label id="modal-input-label" class="block text-xs font-semibold text-gray-300">Detalle</label>
+        <textarea id="modal-input" rows="3" placeholder="Escribe el motivo aquí..."
+          class="w-full bg-[#111827] border border-gray-600 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#5865F2]"></textarea>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" onclick="cerrarModal()" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-xs font-bold text-gray-300 transition">
+          Cancelar
+        </button>
+        <button type="button" id="modal-confirm-btn" class="px-4 py-2 rounded-xl bg-[#5865F2] text-sm font-semibold text-white transition shadow-lg">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL VISOR DE ARCHIVO / PRUEBA ADJUNTA -->
+  <div id="media-viewer-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-[#1F2937] border border-gray-700 rounded-2xl max-w-3xl w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between gap-3 border-b border-gray-700 pb-3">
+        <h3 id="media-viewer-title" class="text-sm sm:text-base font-bold text-white truncate">Prueba Adjunta</h3>
+        <button type="button" onclick="cerrarVisorPrueba()" class="p-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="media-viewer-body" class="flex items-center justify-center bg-[#0b0e14] rounded-xl p-3 border border-gray-800 min-h-[200px]"></div>
+      <div class="flex justify-end">
+        <button type="button" onclick="cerrarVisorPrueba()" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-xs font-bold text-white transition">
+          Cerrar Vista Previa
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    let db = null;
+    let auth = null;
+    let firebaseUser = null;
+    let usandoFirestore = false;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'az-equipo';
+
+    // Configuración real de Firebase de AZ (Antizarallos)
+    const AZ_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDF1NgXi8AHOgZkg_sWhL63NKpE5VBveQA",
+      authDomain: "az-equipo.firebaseapp.com",
+      projectId: "az-equipo",
+      storageBucket: "az-equipo.firebasestorage.app",
+      messagingSenderId: "680470907552",
+      appId: "1:680470907552:web:0dc091fb930f145f30d7c5",
+      measurementId: "G-9VPNL54MR7"
+    };
+
+    // Helpers de fechas y semanas (Lunes a Domingo)
+    const DISCORD_APPLICATION_ID = '1580666243084583017';
+    const CUENTA_00_DISCORD_ID = '795755930125074462';
+
+    function obtenerRedirectAutomatico() {
+      return window.location.origin + window.location.pathname;
+    }
+
+    function obtenerLunesSemana(fecha) {
+      const d = new Date(fecha);
+      const day = d.getDay();
+      const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+      const lunes = new Date(d.setDate(diff));
+      lunes.setHours(0, 0, 0, 0);
+      return lunes;
+    }
+
+    function formatearFechaISO(fecha) {
+      const d = new Date(fecha);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatearFechaLegible(fecha) {
+      return new Date(fecha).toLocaleDateString('es-ES', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      });
+    }
+
+    function formatearFechaHora(isoString) {
+      if (!isoString) return '—';
+      const d = new Date(isoString);
+      return d.toLocaleString('es-ES', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    // Jerarquía de rangos y permisos
+    const JERARQUIA_RANGOS = {
+      'AZ-T': 1,
+      'AZ': 2,
+      'SUB.AZ': 3,
+      'LID.AZ': 4,
+      'AUX.AZ': 5,
+      'ADM.AZ': 6,
+      'RESP.AZ': 7,
+      'DIRECTIVA': 8,
+      'CUENTA 00': 9
+    };
+
+    const EQUIPOS_VALIDOS = ['AZ_Alpha', 'AZ_Delta', 'AZ_Omega'];
+
+    function nivelRango(rango) {
+      return JERARQUIA_RANGOS[rango] || 0;
+    }
+
+    function puedeValidarActuaciones(usuario) {
+      return usuario && nivelRango(usuario.rango) >= 4; // LID.AZ+
+    }
+
+    function puedeVerTablaFinal(usuario) {
+      return usuario && nivelRango(usuario.rango) >= 5; // AUX.AZ+
+    }
+
+    function puedeGestionarEquiposGlobales(usuario) {
+      return usuario && nivelRango(usuario.rango) >= 6; // ADM.AZ+
+    }
+
+    function puedeGestionarMiembro(actor, objetivo) {
+      if (!actor || !objetivo) return false;
+      if (objetivo.discordId === CUENTA_00_DISCORD_ID || objetivo.rango === 'CUENTA 00') return false;
+      if (actor.discordId === CUENTA_00_DISCORD_ID && actor.rango === 'CUENTA 00') return true;
+      if (nivelRango(actor.rango) <= nivelRango(objetivo.rango)) return false;
+      if (!puedeGestionarEquiposGlobales(actor) && actor.equipo !== objetivo.equipo) return false;
+      return true;
+    }
+
+    // Estado en memoria sincronizado con Firestore
+    window.appState = {
+      miembros: [],
+      actuaciones: [],
+      oauthConfig: {
+        clientId: DISCORD_APPLICATION_ID,
+        redirectUri: obtenerRedirectAutomatico()
+      },
+      usuarioActual: null,
+      lunesSeleccionado: obtenerLunesSemana(new Date()),
+      archivoPruebaActual: null
+    };
+
+    function construirUrlAvatarDiscord(discordId, avatarHash) {
+      if (discordId && avatarHash) {
+        const ext = avatarHash.startsWith('a_') ? 'gif' : 'png';
+        return `https://cdn.discordapp.com/avatars/${discordId}/${avatarHash}.${ext}?size=128`;
+      }
+      const idx = discordId ? Number(BigInt(discordId) % 5n) : 0;
+      return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
+    }
+
+    // =========================================================================
+    // INICIALIZACIÓN DE FIREBASE Y PERSISTENCIA
+    // =========================================================================
+    async function inicializarFirebase() {
+      const statusLogin = document.getElementById('db-status-login');
+      try {
+        const app = initializeApp(AZ_FIREBASE_CONFIG);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        firebaseUser = auth.currentUser;
+        usandoFirestore = true;
+
+        if (statusLogin) {
+          statusLogin.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#22c55e]"></span> Cloud Firestore Conectado (az-equipo)`;
+        }
+
+        await asegurarCuenta00EnFirestore();
+        suscribirColeccionesFirestore();
+      } catch (err) {
+        console.warn('Usando almacenamiento local de respaldo:', err);
+        usandoFirestore = false;
+        if (statusLogin) {
+          statusLogin.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#eab308]"></span> Modo Local Activo`;
+        }
+        cargarDatosLocales();
+      }
+    }
+
+    async function asegurarCuenta00EnFirestore() {
+      if (!usandoFirestore || !db) return;
+      try {
+        const refCuenta00 = doc(db, 'artifacts', appId, 'public', 'data', 'az_staff', CUENTA_00_DISCORD_ID);
+        await setDoc(refCuenta00, {
+          nombre: 'Fundador AZ (Cuenta 00)',
+          discordUser: 'cuenta00_az',
+          discordId: CUENTA_00_DISCORD_ID,
+          rango: 'CUENTA 00',
+          equipo: 'GLOBAL',
+          verificado: true,
+          avatarUrl: construirUrlAvatarDiscord(CUENTA_00_DISCORD_ID, null)
+        }, { merge: true });
+      } catch (e) {
+        console.error('Error asegurando Cuenta 00:', e);
+      }
+    }
+
+    function suscribirColeccionesFirestore() {
+      onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'az_staff'), (snap) => {
+        const lista = [];
+        snap.forEach((d) => lista.push({ id: d.id, ...d.data() }));
+        if (!lista.some(m => m.discordId === CUENTA_00_DISCORD_ID)) {
+          lista.unshift({
+            id: CUENTA_00_DISCORD_ID,
+            nombre: 'Fundador AZ (Cuenta 00)',
+            discordUser: 'cuenta00_az',
+            discordId: CUENTA_00_DISCORD_ID,
+            rango: 'CUENTA 00',
+            equipo: 'GLOBAL',
+            verificado: true,
+            avatarUrl: construirUrlAvatarDiscord(CUENTA_00_DISCORD_ID, null)
+          });
+        }
+        window.appState.miembros = lista;
+        guardarEnLocalStorage();
+        refrescarTodaLaUI();
+      });
+
+      onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'az_actuaciones'), (snap) => {
+        const lista = [];
+        snap.forEach((d) => lista.push({ id: d.id, ...d.data() }));
+        lista.sort((a, b) => new Date(b.fechaHora) - new Date(a.fechaHora));
+        window.appState.actuaciones = lista;
+        guardarEnLocalStorage();
+        refrescarTodaLaUI();
+      });
+
+      onSnapshot(doc(db, 'artifacts', appId, 'public', 'data', 'az_settings', 'discord_oauth'), (docSnap) => {
+        window.appState.oauthConfig = {
+          clientId: DISCORD_APPLICATION_ID,
+          redirectUri: obtenerRedirectAutomatico()
+        };
+        rellenarInputsOAuth();
+      });
+    }
+
+    function cargarDatosLocales() {
+      const miembrosGuardados = JSON.parse(localStorage.getItem('az_miembros_v3') || '[]');
+      const actuacionesGuardadas = JSON.parse(localStorage.getItem('az_actuaciones_v3') || '[]');
+      if (!miembrosGuardados.some(m => m.discordId === CUENTA_00_DISCORD_ID)) {
+        miembrosGuardados.unshift({
+          id: CUENTA_00_DISCORD_ID,
+          nombre: 'Fundador AZ (Cuenta 00)',
+          discordUser: 'cuenta00_az',
+          discordId: CUENTA_00_DISCORD_ID,
+          rango: 'CUENTA 00',
+          equipo: 'GLOBAL',
+          verificado: true,
+          avatarUrl: construirUrlAvatarDiscord(CUENTA_00_DISCORD_ID, null)
+        });
+      }
+      window.appState.miembros = miembrosGuardados;
+      window.appState.actuaciones = actuacionesGuardadas;
+      refrescarTodaLaUI();
+    }
+
+    function guardarEnLocalStorage() {
+      localStorage.setItem('az_miembros_v3', JSON.stringify(window.appState.miembros));
+      localStorage.setItem('az_actuaciones_v3', JSON.stringify(window.appState.actuaciones));
+    }
+
+    // =========================================================================
+    // FLUJO DE AUTENTICACIÓN Y VERIFICACIÓN CON APP DE DISCORD
+    // =========================================================================
+    function rellenarInputsOAuth() {
+      const redirect = obtenerRedirectAutomatico();
+      window.appState.oauthConfig = {
+        clientId: DISCORD_APPLICATION_ID,
+        redirectUri: redirect
+      };
+
+      const el3 = document.getElementById('oauth-client-id');
+      const el4 = document.getElementById('oauth-redirect-uri');
+
+      if (el3) el3.value = DISCORD_APPLICATION_ID;
+      if (el4) el4.value = redirect;
+    }
+
+    window.copiarRedirectAutomatico = function() {
+      const input = document.getElementById('oauth-redirect-uri');
+      if (!input) return;
+      input.select();
+      document.execCommand('copy');
+      mostrarToast('Redirect URI copiado al portapapeles.', 'success');
+    };
+
+    window.probarEnlaceOAuth = function() {
+      const redirectUri = obtenerRedirectAutomatico();
+      const url = `https://discord.com/oauth2/authorize?client_id=${DISCORD_APPLICATION_ID}&response_type=token&redirect_uri=${encodeURIComponent(redirectUri)}&scope=identify`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    };
+
+    window.iniciarFlujoDiscordOAuth = function() {
+      const finalRedirect = obtenerRedirectAutomatico();
+      const oauthUrl = `https://discord.com/oauth2/authorize?client_id=${DISCORD_APPLICATION_ID}&response_type=token&redirect_uri=${encodeURIComponent(finalRedirect)}&scope=identify`;
+      window.location.href = oauthUrl;
+    };
+
+    async function procesarCallbackDiscordOAuth() {
+      const hash = window.location.hash;
+      if (!hash || !hash.includes('access_token=')) return;
+
+      const params = new URLSearchParams(hash.substring(1));
+      const accessToken = params.get('access_token');
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+
+      if (!accessToken) return;
+
+      try {
+        const res = await fetch('https://discord.com/api/users/@me', {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+        if (!res.ok) throw new Error('Token de Discord inválido o caducado');
+
+        const discordUser = await res.json();
+        await autenticarUsuarioDiscord(discordUser);
+      } catch (err) {
+        mostrarFeedbackAuth('Error al verificar con Discord: ' + err.message, 'error');
+      }
+    }
+
+    async function autenticarUsuarioDiscord(discordProfile) {
+      const discordId = String(discordProfile.id);
+      const avatarUrl = construirUrlAvatarDiscord(discordId, discordProfile.avatar);
+      const username = discordProfile.username || 'usuario';
+      const globalName = discordProfile.global_name || username;
+
+      if (discordId === CUENTA_00_DISCORD_ID) {
+        const cuenta00 = {
+          id: CUENTA_00_DISCORD_ID,
+          nombre: globalName,
+          discordUser: username,
+          discordId: CUENTA_00_DISCORD_ID,
+          rango: 'CUENTA 00',
+          equipo: 'GLOBAL',
+          verificado: true,
+          avatarUrl
+        };
+        if (usandoFirestore && db) {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'az_staff', CUENTA_00_DISCORD_ID), cuenta00, { merge: true });
+        }
+        iniciarSesionConMiembro(cuenta00);
+        return;
+      }
+
+      const miembro = window.appState.miembros.find(m => String(m.discordId) === discordId);
+      if (!miembro) {
+        mostrarFeedbackAuth(
+          `Tu cuenta de Discord (<strong>@${username}</strong> • ID: <code>${discordId}</code>) no figura en la lista blanca de AZ. Pide a tu superior que te dé de alta.`,
+          'error'
+        );
+        return;
+      }
+
+      if (!miembro.verificado) {
+        mostrarFeedbackAuth(
+          `Tu cuenta (<strong>${miembro.nombre}</strong>) está registrada con rango <strong>${miembro.rango}</strong>, pero aún está pendiente de verificación por administración.`,
+          'warning'
+        );
+        return;
+      }
+
+      const miembroActualizado = { ...miembro, discordUser: username, avatarUrl };
+      if (usandoFirestore && db && miembro.id) {
+        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'az_staff', miembro.id), {
+          discordUser: username,
+          avatarUrl
+        }).catch(() => {});
+      }
+
+      iniciarSesionConMiembro(miembroActualizado);
+    }
+
+    async function simularPerfilDiscord(discordId) {
+      const miembro = window.appState.miembros.find(m => String(m.discordId) === String(discordId));
+      if (miembro && miembro.verificado) {
+        iniciarSesionConMiembro(miembro);
+      }
+    }
+
+    function mostrarFeedbackAuth(htmlMensaje, tipo) {
+      const box = document.getElementById('discord-auth-feedback');
+      if (!box) return;
+      box.classList.remove('hidden', 'bg-red-500/10', 'border-red-500/40', 'text-red-300', 'bg-amber-500/10', 'border-amber-500/40', 'text-amber-300');
+      if (tipo === 'warning') {
+        box.classList.add('bg-amber-500/10', 'border-amber-500/40', 'text-amber-300');
+      } else {
+        box.classList.add('bg-red-500/10', 'border-red-500/40', 'text-red-300');
+      }
+      box.innerHTML = htmlMensaje;
+    }
+
+    function iniciarSesionConMiembro(miembro) {
+      if (miembro.rango === 'CUENTA 00' && String(miembro.discordId) !== CUENTA_00_DISCORD_ID) {
+        mostrarToast('Acceso denegado: Cuenta 00 exclusiva del propietario.', 'error');
+        return;
+      }
+
+      window.appState.usuarioActual = miembro;
+      localStorage.setItem('az_session_discord_id', miembro.discordId);
+
+      document.getElementById('auth-screen').classList.add('hidden');
+      const appScreen = document.getElementById('app-screen');
+      appScreen.classList.remove('hidden');
+      appScreen.classList.add('flex');
+
+      document.getElementById('current-user-name').textContent = miembro.nombre;
+      document.getElementById('current-user-discord').textContent = `@${miembro.discordUser}`;
+      document.getElementById('current-user-rank').textContent = miembro.rango;
+      document.getElementById('current-user-team').textContent = miembro.equipo;
+      document.getElementById('current-user-avatar').src = miembro.avatarUrl || construirUrlAvatarDiscord(miembro.discordId, null);
+
+      aplicarPermisosPorRango(miembro);
+      refrescarTodaLaUI();
+    }
+
+    window.cerrarSesion = function() {
+      window.appState.usuarioActual = null;
+      localStorage.removeItem('az_session_discord_id');
+      document.getElementById('app-screen').classList.add('hidden');
+      document.getElementById('app-screen').classList.remove('flex');
+      document.getElementById('auth-screen').classList.remove('hidden');
+    };
+
+    function aplicarPermisosPorRango(usuario) {
+      const nivel = nivelRango(usuario.rango);
+      const btnRecuento = document.getElementById('tab-btn-recuento');
+      const btnValidacion = document.getElementById('tab-btn-validacion');
+      const btnHistorial = document.getElementById('tab-btn-historial');
+      const btnStaff = document.getElementById('tab-btn-staff');
+      const cardOauth = document.getElementById('card-oauth-admin');
+      const btnDemo = document.getElementById('btn-restaurar-demo');
+
+      // Recuento e Historial: AUX.AZ (5) hacia arriba
+      if (nivel >= 5) {
+        btnRecuento.classList.remove('hidden');
+        btnHistorial.classList.remove('hidden');
+      } else {
+        btnRecuento.classList.add('hidden');
+        btnHistorial.classList.add('hidden');
+      }
+
+      // Validación y Gestión Staff (< rango): LID.AZ (4) hacia arriba
+      if (nivel >= 4) {
+        btnValidacion.classList.remove('hidden');
+        btnStaff.classList.remove('hidden');
+      } else {
+        btnValidacion.classList.add('hidden');
+        btnStaff.classList.add('hidden');
+      }
+
+      // Tarjeta OAuth2 y carga demo: RESP.AZ (7) hacia arriba
+      if (cardOauth) {
+        cardOauth.classList.toggle('hidden', nivel < 7);
+      }
+      if (btnDemo) {
+        btnDemo.classList.toggle('hidden', usuario.discordId !== CUENTA_00_DISCORD_ID);
+      }
+
+      // Configurar filtros de equipo según alcance
+      const filtroRecuento = document.getElementById('filtro-equipo-recuento');
+      const filtroVal = document.getElementById('filtro-equipo-validacion');
+      const filtroStaff = document.getElementById('filtro-equipo-tabla-staff');
+      const badgeAlcance = document.getElementById('badge-alcance-equipo-recuento');
+
+      if (!puedeGestionarEquiposGlobales(usuario)) {
+        [filtroRecuento, filtroVal, filtroStaff].forEach(sel => {
+          if (sel) {
+            sel.value = usuario.equipo;
+            sel.disabled = true;
+          }
+        });
+        if (badgeAlcance) badgeAlcance.textContent = `Equipo ${usuario.equipo}`;
+      } else {
+        [filtroRecuento, filtroVal, filtroStaff].forEach(sel => {
+          if (sel) {
+            sel.disabled = false;
+            sel.value = 'TODOS';
+          }
+        });
+        if (badgeAlcance) badgeAlcance.textContent = 'Todos los Equipos (Global)';
+      }
+
+      configurarFormularioAltaStaff(usuario);
+
+      if (nivel >= 5) {
+        cambiarTab('recuento');
+      } else if (nivel === 4) {
+        cambiarTab('validacion');
+      } else {
+        cambiarTab('registrar');
+      }
+    }
+
+    function configurarFormularioAltaStaff(usuario) {
+      const selRango = document.getElementById('staff-rango');
+      const selEquipo = document.getElementById('staff-equipo');
+      const textoReglas = document.getElementById('texto-reglas-rango-staff');
+      if (!selRango || !selEquipo) return;
+
+      const miNivel = nivelRango(usuario.rango);
+      const rangosOrdenados = ['AZ-T', 'AZ', 'SUB.AZ', 'LID.AZ', 'AUX.AZ', 'ADM.AZ', 'RESP.AZ', 'DIRECTIVA'];
+      const permitidos = rangosOrdenados.filter(r => nivelRango(r) < miNivel);
+
+      selRango.innerHTML = permitidos.map(r => `<option value="${r}">${r}</option>`).join('');
+
+      if (!puedeGestionarEquiposGlobales(usuario)) {
+        selEquipo.innerHTML = `<option value="${usuario.equipo}">${usuario.equipo}</option>`;
+        selEquipo.disabled = true;
+      } else {
+        selEquipo.innerHTML = `
+          <option value="AZ_Alpha">AZ_Alpha</option>
+          <option value="AZ_Delta">AZ_Delta</option>
+          <option value="AZ_Omega">AZ_Omega</option>
+          <option value="GLOBAL">Global (3 Equipos)</option>
+        `;
+        selEquipo.disabled = false;
+      }
+
+      if (textoReglas) {
+        textoReglas.innerHTML = `Estás conectado como <strong>${usuario.rango}</strong> (${usuario.equipo}). Puedes añadir y gestionar miembros con rango estrictamente inferior al tuyo (${permitidos.join(', ') || 'Ninguno'}).`;
+      }
+      window.actualizarDisponibilidadEquipoEnForm();
+    }
+
+    window.actualizarDisponibilidadEquipoEnForm = function() {
+      const usuario = window.appState.usuarioActual;
+      const selRango = document.getElementById('staff-rango');
+      const selEquipo = document.getElementById('staff-equipo');
+      if (!usuario || !selRango || !selEquipo || !puedeGestionarEquiposGlobales(usuario)) return;
+
+      const rangoElegido = selRango.value;
+      if (nivelRango(rangoElegido) >= 6) {
+        selEquipo.value = 'GLOBAL';
+      } else if (selEquipo.value === 'GLOBAL') {
+        selEquipo.value = 'AZ_Alpha';
+      }
+    };
+
+    // =========================================================================
+    // NAVEGACIÓN DE PESTAÑAS Y SEMANAS
+    // =========================================================================
+    window.cambiarTab = function(tabId) {
+      const usuario = window.appState.usuarioActual;
+      if (usuario) {
+        const nivel = nivelRango(usuario.rango);
+        if ((tabId === 'recuento' || tabId === 'historial') && nivel < 5) {
+          mostrarToast('Solo AUX.AZ o superior puede ver esta sección.', 'error');
+          return;
+        }
+        if ((tabId === 'validacion' || tabId === 'staff') && nivel < 4) {
+          mostrarToast('Solo LID.AZ o superior puede acceder a esta sección.', 'error');
+          return;
+        }
+      }
+
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById(`tab-${tabId}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('bg-[#5865F2]', 'text-white');
+        btn.classList.add('text-gray-400', 'hover:text-white', 'hover:bg-gray-800');
+      });
+      const activeBtn = document.getElementById(`tab-btn-${tabId}`);
+      if (activeBtn) {
+        activeBtn.classList.add('bg-[#5865F2]', 'text-white');
+        activeBtn.classList.remove('text-gray-400', 'hover:text-white', 'hover:bg-gray-800');
+      }
+    };
+
+    window.cambiarSemana = function(deltaSemanas) {
+      const nueva = new Date(window.appState.lunesSeleccionado);
+      nueva.setDate(nueva.getDate() + deltaSemanas * 7);
+      window.appState.lunesSeleccionado = obtenerLunesSemana(nueva);
+      renderizarRecuentoSemanal();
+    };
+
+    window.seleccionarSemanaPorFecha = function(fechaStr) {
+      if (!fechaStr) return;
+      const partes = fechaStr.split('-');
+      const fecha = new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
+      window.appState.lunesSeleccionado = obtenerLunesSemana(fecha);
+      renderizarRecuentoSemanal();
+    };
+
+    window.irSemanaActual = function() {
+      window.appState.lunesSeleccionado = obtenerLunesSemana(new Date());
+      renderizarRecuentoSemanal();
+    };
+
+    // =========================================================================
+    // REGISTRO DE ACTUACIONES Y SUBIDA DE ARCHIVOS
+    // =========================================================================
+    window.manejarSeleccionArchivoPrueba = function(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      if (file.size > 4 * 1024 * 1024) {
+        mostrarToast('El archivo supera los 4 MB recomendados. Usa una captura o clip ligero.', 'warning');
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        window.appState.archivoPruebaActual = {
+          nombre: file.name,
+          tipo: file.type,
+          dataUrl: e.target.result
+        };
+        document.getElementById('prueba-placeholder').classList.add('hidden');
+        document.getElementById('prueba-preview-box').classList.remove('hidden');
+        document.getElementById('prueba-file-name').textContent = file.name;
+
+        const mediaBox = document.getElementById('prueba-media-preview');
+        if (file.type.startsWith('video/')) {
+          mediaBox.innerHTML = `<video src="${e.target.result}" controls class="max-h-48 w-auto rounded"></video>`;
+        } else {
+          mediaBox.innerHTML = `<img src="${e.target.result}" alt="Vista previa" class="max-h-48 w-auto object-contain rounded" />`;
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.limpiarArchivoPrueba = function(event) {
+      if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      window.appState.archivoPruebaActual = null;
+      const input = document.getElementById('reg-prueba-file');
+      if (input) input.value = '';
+      document.getElementById('prueba-preview-box').classList.add('hidden');
+      document.getElementById('prueba-placeholder').classList.remove('hidden');
+      document.getElementById('prueba-media-preview').innerHTML = '';
+    };
+
+    window.guardarActuacion = async function(event) {
+      event.preventDefault();
+      const usuario = window.appState.usuarioActual;
+      if (!usuario || !usuario.verificado) {
+        mostrarToast('Tu cuenta no está verificada para registrar actuaciones.', 'error');
+        return;
+      }
+
+      if (!window.appState.archivoPruebaActual) {
+        mostrarToast('Debes subir una foto, captura o vídeo de prueba obligatorio.', 'error');
+        return;
+      }
+
+      const miembroId = document.getElementById('reg-miembro').value;
+      const miembroObj = window.appState.miembros.find(m => m.discordId === miembroId) || usuario;
+      const tipo = document.getElementById('reg-tipo').value;
+      const idImplicado = document.getElementById('reg-id-implicado').value.trim();
+      const observaciones = document.getElementById('reg-observaciones').value.trim();
+
+      const ahora = new Date();
+      const lunes = obtenerLunesSemana(ahora);
+      const codigoId = 'AZ-' + String(window.appState.actuaciones.length + 1).padStart(4, '0');
+
+      const nuevaActuacion = {
+        codigoId,
+        fechaHora: ahora.toISOString(),
+        semanaLunes: formatearFechaISO(lunes),
+        miembroNombre: miembroObj.nombre,
+        miembroDiscordId: miembroObj.discordId,
+        miembroRango: miembroObj.rango,
+        equipo: miembroObj.equipo || usuario.equipo || 'AZ_Alpha',
+        tipo,
+        idImplicado,
+        pruebaNombre: window.appState.archivoPruebaActual.nombre,
+        pruebaTipo: window.appState.archivoPruebaActual.tipo,
+        pruebaDataUrl: window.appState.archivoPruebaActual.dataUrl,
+        observaciones,
+        estado: 'PENDIENTE',
+        revisadoPor: '',
+        motivoInvalidacion: ''
+      };
+
+      const btn = document.getElementById('btn-submit-actuacion');
+      btn.disabled = true;
+
+      try {
+        if (usandoFirestore && db) {
+          await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'az_actuaciones'), nuevaActuacion);
+        } else {
+          nuevaActuacion.id = 'local_' + Date.now();
+          window.appState.actuaciones.unshift(nuevaActuacion);
+          guardarEnLocalStorage();
+          refrescarTodaLaUI();
+        }
+
+        document.getElementById('form-registrar-actuacion').reset();
+        limpiarArchivoPrueba();
+        mostrarToast(`Actuación ${codigoId} enviada como PENDIENTE.`, 'success');
+      } catch (err) {
+        mostrarToast('Error al guardar actuación: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    // =========================================================================
+    // VALIDACIÓN DE ACTUACIONES (LID.AZ+)
+    // =========================================================================
+    window.aprobarActuacion = async function(docId) {
+      const usuario = window.appState.usuarioActual;
+      if (!puedeValidarActuaciones(usuario)) {
+        mostrarToast('Solo LID.AZ o superior puede aprobar actuaciones.', 'error');
+        return;
+      }
+
+      const cambios = {
+        estado: 'VALIDADA',
+        revisadoPor: `${usuario.nombre} (${usuario.rango})`,
+        motivoInvalidacion: ''
+      };
+
+      await actualizarActuacion(docId, cambios);
+      mostrarToast('Actuación VALIDADA y sumada al recuento semanal.', 'success');
+    };
+
+    window.solicitarInvalidacion = function(docId) {
+      const usuario = window.appState.usuarioActual;
+      if (!puedeValidarActuaciones(usuario)) {
+        mostrarToast('Solo LID.AZ o superior puede invalidar actuaciones.', 'error');
+        return;
+      }
+
+      abrirModal({
+        titulo: 'Invalidar Actuación',
+        descripcion: 'Indica el motivo por el cual se invalida este registro. No sumará en el recuento semanal.',
+        mostrarInput: true,
+        labelInput: 'Motivo de invalidación *',
+        textoConfirmar: 'Confirmar Invalidación',
+        onConfirm: async (motivo) => {
+          if (!motivo || !motivo.trim()) {
+            mostrarToast('Debes escribir un motivo de invalidación.', 'error');
+            return false;
+          }
+          await actualizarActuacion(docId, {
+            estado: 'INVALIDADA',
+            revisadoPor: `${usuario.nombre} (${usuario.rango})`,
+            motivoInvalidacion: motivo.trim()
+          });
+          mostrarToast('Actuación marcada como INVALIDADA.', 'warning');
+          return true;
+        }
+      });
+    };
+
+    async function actualizarActuacion(docId, cambios) {
+      if (usandoFirestore && db) {
+        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'az_actuaciones', docId), cambios);
+      } else {
+        const idx = window.appState.actuaciones.findIndex(a => a.id === docId);
+        if (idx !== -1) {
+          window.appState.actuaciones[idx] = { ...window.appState.actuaciones[idx], ...cambios };
+          guardarEnLocalStorage();
+          refrescarTodaLaUI();
+        }
+      }
+    }
+
+    // =========================================================================
+    // GESTIÓN MANUAL DE MIEMBROS, RANGOS Y EQUIPOS
+    // =========================================================================
+    window.agregarMiembroStaff = async function(event) {
+      event.preventDefault();
+      const actor = window.appState.usuarioActual;
+      if (!actor || nivelRango(actor.rango) < 4) {
+        mostrarToast('No tienes permisos para añadir miembros.', 'error');
+        return;
+      }
+
+      const nombre = document.getElementById('staff-nombre').value.trim();
+      const discordUser = document.getElementById('staff-discord-user').value.trim().replace(/^@/, '');
+      const discordId = document.getElementById('staff-discord-id').value.trim();
+      const rango = document.getElementById('staff-rango').value;
+      const equipo = document.getElementById('staff-equipo').value;
+      const verificado = document.getElementById('staff-verificado').value === 'true';
+
+      if (discordId === CUENTA_00_DISCORD_ID || rango === 'CUENTA 00') {
+        mostrarToast('El rango CUENTA 00 es exclusivo del propietario.', 'error');
+        return;
+      }
+
+      if (nivelRango(rango) >= nivelRango(actor.rango)) {
+        mostrarToast('Solo puedes añadir miembros con rango inferior al tuyo.', 'error');
+        return;
+      }
+
+      const nuevoMiembro = {
+        nombre,
+        discordUser,
+        discordId,
+        rango,
+        equipo,
+        verificado,
+        avatarUrl: construirUrlAvatarDiscord(discordId, null)
+      };
+
+      try {
+        if (usandoFirestore && db) {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'az_staff', discordId), nuevoMiembro, { merge: true });
+        } else {
+          const idx = window.appState.miembros.findIndex(m => m.discordId === discordId);
+          if (idx !== -1) window.appState.miembros[idx] = { id: discordId, ...nuevoMiembro };
+          else window.appState.miembros.push({ id: discordId, ...nuevoMiembro });
+          guardarEnLocalStorage();
+          refrescarTodaLaUI();
+        }
+
+        document.getElementById('form-nuevo-staff').reset();
+        configurarFormularioAltaStaff(actor);
+        mostrarToast(`Miembro ${nombre} (${rango}) guardado en ${equipo}.`, 'success');
+      } catch (err) {
+        mostrarToast('Error al guardar miembro: ' + err.message, 'error');
+      }
+    };
+
+    window.cambiarRangoMiembro = async function(discordId, nuevoRango) {
+      const actor = window.appState.usuarioActual;
+      const objetivo = window.appState.miembros.find(m => m.discordId === discordId);
+      if (!puedeGestionarMiembro(actor, objetivo) || nivelRango(nuevoRango) >= nivelRango(actor.rango)) {
+        mostrarToast('No puedes asignar ese rango.', 'error');
+        renderizarTablaStaff();
+        return;
+      }
+
+      if (usandoFirestore && db) {
+        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'az_staff', objetivo.id || discordId), { rango: nuevoRango });
+      } else {
+        objetivo.rango = nuevoRango;
+        guardarEnLocalStorage();
+        refrescarTodaLaUI();
+      }
+      mostrarToast(`Rango actualizado a ${nuevoRango}.`, 'success');
+    };
+
+    window.cambiarEquipoMiembro = async function(discordId, nuevoEquipo) {
+      const actor = window.appState.usuarioActual;
+      const objetivo = window.appState.miembros.find(m => m.discordId === discordId);
+      if (!puedeGestionarMiembro(actor, objetivo) || !puedeGestionarEquiposGlobales(actor)) {
+        mostrarToast('No tienes permisos para cambiar de equipo.', 'error');
+        renderizarTablaStaff();
+        return;
+      }
+
+      if (usandoFirestore && db) {
+        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'az_staff', objetivo.id || discordId), { equipo: nuevoEquipo });
+      } else {
+        objetivo.equipo = nuevoEquipo;
+        guardarEnLocalStorage();
+        refrescarTodaLaUI();
+      }
+      mostrarToast(`Equipo actualizado a ${nuevoEquipo}.`, 'success');
+    };
+
+    window.alternarVerificacionMiembro = async function(discordId) {
+      const actor = window.appState.usuarioActual;
+      const objetivo = window.appState.miembros.find(m => m.discordId === discordId);
+      if (!puedeGestionarMiembro(actor, objetivo)) {
+        mostrarToast('Sin permisos sobre este miembro.', 'error');
+        return;
+      }
+
+      const nuevoEstado = !objetivo.verificado;
+      if (usandoFirestore && db) {
+        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'az_staff', objetivo.id || discordId), { verificado: nuevoEstado });
+      } else {
+        objetivo.verificado = nuevoEstado;
+        guardarEnLocalStorage();
+        refrescarTodaLaUI();
+      }
+      mostrarToast(nuevoEstado ? 'Cuenta verificada.' : 'Verificación revocada.', 'info');
+    };
+
+    window.eliminarMiembroStaff = async function(discordId) {
+      const actor = window.appState.usuarioActual;
+      const objetivo = window.appState.miembros.find(m => m.discordId === discordId);
+      if (!puedeGestionarMiembro(actor, objetivo)) {
+        mostrarToast('No puedes eliminar a este miembro.', 'error');
+        return;
+      }
+
+      if (usandoFirestore && db) {
+        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'az_staff', objetivo.id || discordId));
+      } else {
+        window.appState.miembros = window.appState.miembros.filter(m => m.discordId !== discordId);
+        guardarEnLocalStorage();
+        refrescarTodaLaUI();
+      }
+      mostrarToast(`Miembro ${objetivo.nombre} eliminado.`, 'warning');
+    };
+
+    window.restaurarDatosDemo = async function() {
+      const demos = [
+        { nombre: 'Kairo', discordUser: 'kairo_az', discordId: '100000000000000001', rango: 'DIRECTIVA', equipo: 'GLOBAL', verificado: true },
+        { nombre: 'Valeria', discordUser: 'valeria.resp', discordId: '100000000000000002', rango: 'RESP.AZ', equipo: 'GLOBAL', verificado: true },
+        { nombre: 'Marcus', discordUser: 'marcus_adm', discordId: '100000000000000003', rango: 'ADM.AZ', equipo: 'GLOBAL', verificado: true },
+        { nombre: 'Nora', discordUser: 'nora_aux', discordId: '100000000000000004', rango: 'AUX.AZ', equipo: 'AZ_Alpha', verificado: true },
+        { nombre: 'Drako', discordUser: 'drako_lid', discordId: '100000000000000005', rango: 'LID.AZ', equipo: 'AZ_Alpha', verificado: true },
+        { nombre: 'Sombra', discordUser: 'sombra_az', discordId: '100000000000000006', rango: 'AZ', equipo: 'AZ_Alpha', verificado: true }
+      ];
+      for (const m of demos) {
+        m.avatarUrl = construirUrlAvatarDiscord(m.discordId, null);
+        if (usandoFirestore && db) {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'az_staff', m.discordId), m, { merge: true });
+        } else if (!window.appState.miembros.some(x => x.discordId === m.discordId)) {
+          window.appState.miembros.push({ id: m.discordId, ...m });
+        }
+      }
+      if (!usandoFirestore) {
+        guardarEnLocalStorage();
+        refrescarTodaLaUI();
+      }
+      mostrarToast('Equipo de ejemplo cargado.', 'success');
+    };
+
+    // =========================================================================
+    // RENDERIZADO DE PANELES (RECUENTO, VALIDACIÓN, HISTORIAL, STAFF)
+    // =========================================================================
+    function refrescarTodaLaUI() {
+      actualizarSelectoresMiembros();
+      actualizarBadgePendientes();
+      renderizarRecuentoSemanal();
+      renderizarValidacion();
+      renderizarHistorial();
+      renderizarTablaStaff();
+    }
+
+    function actualizarSelectoresMiembros() {
+      const usuario = window.appState.usuarioActual;
+      const selReg = document.getElementById('reg-miembro');
+      const selHist = document.getElementById('hist-filtro-miembro');
+
+      const miembrosVisibles = window.appState.miembros.filter(m => m.discordId !== CUENTA_00_DISCORD_ID || (usuario && usuario.discordId === CUENTA_00_DISCORD_ID));
+
+      if (selReg && usuario) {
+        if (nivelRango(usuario.rango) >= 4) {
+          const filtrados = miembrosVisibles.filter(m => m.verificado && (puedeGestionarEquiposGlobales(usuario) || m.equipo === usuario.equipo));
+          selReg.innerHTML = filtrados.map(m => `<option value="${m.discordId}" ${m.discordId === usuario.discordId ? 'selected' : ''}>${m.nombre} (@${m.discordUser}) — ${m.rango}</option>`).join('');
+        } else {
+          selReg.innerHTML = `<option value="${usuario.discordId}" selected>${usuario.nombre} (@${usuario.discordUser}) — ${usuario.rango}</option>`;
+        }
+      }
+
+      if (selHist) {
+        const valorPrevio = selHist.value;
+        selHist.innerHTML = `<option value="">Todos los miembros</option>` +
+          miembrosVisibles.map(m => `<option value="${m.discordId}">${m.nombre} (${m.rango})</option>`).join('');
+        selHist.value = valorPrevio;
+      }
+    }
+
+    function actualizarBadgePendientes() {
+      const usuario = window.appState.usuarioActual;
+      const pendientes = window.appState.actuaciones.filter(a => {
+        if (a.estado !== 'PENDIENTE') return false;
+        if (usuario && !puedeGestionarEquiposGlobales(usuario) && a.equipo !== usuario.equipo) return false;
+        return true;
+      });
+      const badge = document.getElementById('badge-pendientes-nav');
+      if (badge) badge.textContent = pendientes.length;
+    }
+
+    window.renderizarRecuentoSemanal = function() {
+      const lunes = window.appState.lunesSeleccionado;
+      const domingo = new Date(lunes);
+      domingo.setDate(domingo.getDate() + 6);
+
+      const lunesISO = formatearFechaISO(lunes);
+      const lunesActualISO = formatearFechaISO(obtenerLunesSemana(new Date()));
+
+      const labelPrincipal = document.getElementById('semana-label-principal');
+      const rangoFechas = document.getElementById('semana-rango-fechas');
+      const inputFecha = document.getElementById('selector-fecha-semana');
+
+      if (labelPrincipal) {
+        labelPrincipal.textContent = lunesISO === lunesActualISO ? 'Semana Actual (En Curso)' : `Semana del ${formatearFechaLegible(lunes)}`;
+      }
+      if (rangoFechas) {
+        rangoFechas.textContent = `Lunes ${formatearFechaLegible(lunes)} — Domingo ${formatearFechaLegible(domingo)}`;
+      }
+      if (inputFecha) {
+        inputFecha.value = lunesISO;
+      }
+
+      const usuario = window.appState.usuarioActual;
+      const filtroEquipo = document.getElementById('filtro-equipo-recuento')?.value || 'TODOS';
+
+      const actuacionesSemana = window.appState.actuaciones.filter(a => {
+        if (a.semanaLunes !== lunesISO) return false;
+        if (usuario && !puedeGestionarEquiposGlobales(usuario) && a.equipo !== usuario.equipo) return false;
+        if (filtroEquipo !== 'TODOS' && a.equipo !== filtroEquipo) return false;
+        return true;
+      });
+
+      const validadas = actuacionesSemana.filter(a => a.estado === 'VALIDADA');
+      const pendientes = actuacionesSemana.filter(a => a.estado === 'PENDIENTE');
+      const invalidadas = actuacionesSemana.filter(a => a.estado === 'INVALIDADA');
+
+      document.getElementById('kpi-validadas').textContent = validadas.length;
+      document.getElementById('kpi-pendientes').textContent = pendientes.length;
+      document.getElementById('kpi-invalidadas').textContent = invalidadas.length;
+
+      const miembrosFiltrados = window.appState.miembros.filter(m => {
+        if (m.discordId === CUENTA_00_DISCORD_ID) return false;
+        if (usuario && !puedeGestionarEquiposGlobales(usuario) && m.equipo !== usuario.equipo) return false;
+        if (filtroEquipo !== 'TODOS' && m.equipo !== filtroEquipo) return false;
+        return true;
+      });
+
+      const resumenPorMiembro = miembrosFiltrados.map(m => {
+        const acts = validadas.filter(a => a.miembroDiscordId === m.discordId);
+        const reportes = acts.filter(a => a.tipo === 'SOPORTE ATENDIDO').length;
+        const baneos = acts.filter(a => a.tipo === 'BANEO').length;
+        const advertencias = acts.filter(a => a.tipo === 'ADVERTENCIA VERBAL' || a.tipo === 'ADVERTENCIA DE ISLA').length;
+        const reclutamientos = acts.filter(a => a.tipo === 'RECLUTAMIENTO').length;
+        const total = reportes + baneos + advertencias + reclutamientos;
+        return { ...m, reportes, baneos, advertencias, reclutamientos, total };
+      }).sort((a, b) => b.total - a.total);
+
+      const tbody = document.getElementById('tabla-recuento-body');
+      if (tbody) {
+        if (resumenPorMiembro.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-gray-500 text-xs">No hay miembros registrados en este equipo.</td></tr>`;
+        } else {
+          tbody.innerHTML = resumenPorMiembro.map(m => `
+            <tr class="hover:bg-gray-800/40 transition">
+              <td class="py-3 px-4 font-semibold text-white">${m.nombre} <span class="text-xs text-gray-400 font-normal">@${m.discordUser}</span></td>
+              <td class="py-3 px-3 text-xs text-emerald-400 font-semibold">${m.equipo}</td>
+              <td class="py-3 px-3 text-xs text-[#8ea1ff] font-semibold">${m.rango}</td>
+              <td class="py-3 px-3 text-center text-gray-200">${m.reportes}</td>
+              <td class="py-3 px-3 text-center text-gray-200">${m.baneos}</td>
+              <td class="py-3 px-3 text-center text-gray-200">${m.advertencias}</td>
+              <td class="py-3 px-3 text-center text-gray-200">${m.reclutamientos}</td>
+              <td class="py-3 px-4 text-center font-extrabold text-white bg-gray-800/40">${m.total}</td>
+            </tr>
+          `).join('');
+        }
+      }
+
+      const rankingList = document.getElementById('ranking-semanal-list');
+      if (rankingList) {
+        const top = resumenPorMiembro.slice(0, 8);
+        if (top.length === 0) {
+          rankingList.innerHTML = `<p class="text-xs text-gray-500 text-center py-6">Sin actividad validada esta semana.</p>`;
+        } else {
+          rankingList.innerHTML = top.map((m, idx) => `
+            <div class="flex items-center justify-between bg-[#111827] border border-gray-700/80 rounded-xl px-3.5 py-2.5">
+              <div class="flex items-center gap-3">
+                <span class="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-extrabold ${idx === 0 ? 'bg-[#F59E0B] text-gray-950' : 'bg-gray-800 text-gray-300'}">#${idx + 1}</span>
+                <div>
+                  <p class="text-xs font-bold text-white">${m.nombre}</p>
+                  <p class="text-[11px] text-gray-400">${m.rango} • ${m.equipo}</p>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-[#22C55E]/15 text-[#22C55E] text-xs font-extrabold">${m.total} acc.</span>
+            </div>
+          `).join('');
+        }
+      }
+    };
+
+    window.renderizarValidacion = function() {
+      const container = document.getElementById('lista-validacion-container');
+      if (!container) return;
+
+      const usuario = window.appState.usuarioActual;
+      const filtroEstado = document.getElementById('filtro-vista-validacion')?.value || 'PENDIENTE';
+      const filtroEquipo = document.getElementById('filtro-equipo-validacion')?.value || 'TODOS';
+
+      const filtradas = window.appState.actuaciones.filter(a => {
+        if (usuario && !puedeGestionarEquiposGlobales(usuario) && a.equipo !== usuario.equipo) return false;
+        if (filtroEquipo !== 'TODOS' && a.equipo !== filtroEquipo) return false;
+        if (filtroEstado !== 'TODAS' && a.estado !== filtroEstado) return false;
+        return true;
+      });
+
+      if (filtradas.length === 0) {
+        container.innerHTML = `
+          <div class="bg-[#1F2937] border border-gray-700 rounded-2xl p-8 text-center text-gray-400 text-sm">
+            <i class="fa-solid fa-check-double text-2xl text-[#22C55E] mb-2"></i>
+            <p>No hay actuaciones en esta vista.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtradas.map(a => {
+        const badgeColor = a.estado === 'VALIDADA'
+          ? 'bg-[#22C55E]/15 text-[#22C55E] border-[#22C55E]/30'
+          : a.estado === 'INVALIDADA'
+            ? 'bg-[#EF4444]/15 text-[#EF4444] border-[#EF4444]/30'
+            : 'bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/30';
+
+        return `
+          <div class="bg-[#1F2937] border border-gray-700 rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="space-y-2 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-mono font-bold text-[#8ea1ff]">${a.codigoId}</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badgeColor}">${a.estado}</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-gray-800 text-gray-300">${a.tipo}</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400">${a.equipo}</span>
+                <span class="text-xs text-gray-400">${formatearFechaHora(a.fechaHora)}</span>
+              </div>
+
+              <div class="text-sm text-white">
+                <strong>${a.miembroNombre}</strong> <span class="text-xs text-gray-400">(${a.miembroRango})</span> • ID Implicado: <code class="bg-[#111827] px-2 py-0.5 rounded text-xs text-amber-300">${a.idImplicado}</code>
+              </div>
+
+              ${a.observaciones ? `<p class="text-xs text-gray-300 bg-[#111827] p-2.5 rounded-xl border border-gray-700/80">${a.observaciones}</p>` : ''}
+              ${a.motivoInvalidacion ? `<p class="text-xs text-red-300 bg-red-500/10 p-2.5 rounded-xl border border-red-500/30"><strong>Motivo invalidación:</strong> ${a.motivoInvalidacion}</p>` : ''}
+              ${a.revisadoPor ? `<p class="text-[11px] text-gray-400">Revisado por: <strong>${a.revisadoPor}</strong></p>` : ''}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="verPruebaAdjunta('${a.id}')" class="px-3.5 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-600 text-xs font-bold text-white transition flex items-center gap-1.5">
+                <i class="fa-solid fa-eye text-[#5865F2]"></i>
+                <span>Ver Prueba</span>
+              </button>
+              <button type="button" onclick="aprobarActuacion('${a.id}')" class="px-3.5 py-2 rounded-xl bg-[#22C55E] hover:bg-emerald-600 text-gray-950 text-xs font-extrabold transition flex items-center gap-1.5">
+                <i class="fa-solid fa-check"></i>
+                <span>Validar</span>
+              </button>
+              <button type="button" onclick="solicitarInvalidacion('${a.id}')" class="px-3.5 py-2 rounded-xl bg-[#EF4444] hover:bg-red-600 text-white text-xs font-bold transition flex items-center gap-1.5">
+                <i class="fa-solid fa-xmark"></i>
+                <span>Invalidar</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    };
+
+    window.renderizarHistorial = function() {
+      const tbody = document.getElementById('tabla-historial-body');
+      if (!tbody) return;
+
+      const usuario = window.appState.usuarioActual;
+      const fMiembro = document.getElementById('hist-filtro-miembro')?.value || '';
+      const fTipo = document.getElementById('hist-filtro-tipo')?.value || '';
+      const fFecha = document.getElementById('hist-filtro-fecha')?.value || '';
+      const fEstado = document.getElementById('hist-filtro-estado')?.value || '';
+      const fId = (document.getElementById('hist-filtro-id')?.value || '').trim().toLowerCase();
+
+      const filtradas = window.appState.actuaciones.filter(a => {
+        if (usuario && !puedeGestionarEquiposGlobales(usuario) && a.equipo !== usuario.equipo) return false;
+        if (fMiembro && a.miembroDiscordId !== fMiembro) return false;
+        if (fTipo && a.tipo !== fTipo) return false;
+        if (fEstado && a.estado !== fEstado) return false;
+        if (fId && !String(a.idImplicado).toLowerCase().includes(fId)) return false;
+        if (fFecha) {
+          const lunesBuscado = formatearFechaISO(obtenerLunesSemana(new Date(fFecha + 'T12:00:00')));
+          if (a.semanaLunes !== lunesBuscado && !a.fechaHora.startsWith(fFecha)) return false;
+        }
+        return true;
+      });
+
+      if (filtradas.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-gray-500">No se encontraron registros con los filtros actuales.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtradas.map(a => {
+        const badge = a.estado === 'VALIDADA'
+          ? 'text-[#22C55E] bg-[#22C55E]/10'
+          : a.estado === 'INVALIDADA'
+            ? 'text-[#EF4444] bg-[#EF4444]/10'
+            : 'text-[#F59E0B] bg-[#F59E0B]/10';
+
+        return `
+          <tr class="hover:bg-gray-800/40">
+            <td class="py-3 px-4 font-mono font-bold text-[#8ea1ff]">${a.codigoId}</td>
+            <td class="py-3 px-3 text-gray-300 whitespace-nowrap">${formatearFechaHora(a.fechaHora)}</td>
+            <td class="py-3 px-3 font-semibold text-white">${a.miembroNombre}</td>
+            <td class="py-3 px-3 text-emerald-400 font-semibold">${a.equipo}</td>
+            <td class="py-3 px-3 text-gray-200">${a.tipo}</td>
+            <td class="py-3 px-3 font-mono text-amber-300">${a.idImplicado}</td>
+            <td class="py-3 px-3">
+              <button type="button" onclick="verPruebaAdjunta('${a.id}')" class="text-[#8ea1ff] hover:underline font-semibold">
+                <i class="fa-solid fa-paperclip mr-1"></i>Ver archivo
+              </button>
+            </td>
+            <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full font-bold ${badge}">${a.estado}</span></td>
+            <td class="py-3 px-3 text-gray-400">${a.revisadoPor || '—'}</td>
+            <td class="py-3 px-4 text-gray-300 max-w-xs truncate">${a.motivoInvalidacion || a.observaciones || '—'}</td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    window.limpiarFiltrosHistorial = function() {
+      document.getElementById('hist-filtro-miembro').value = '';
+      document.getElementById('hist-filtro-tipo').value = '';
+      document.getElementById('hist-filtro-fecha').value = '';
+      document.getElementById('hist-filtro-estado').value = '';
+      document.getElementById('hist-filtro-id').value = '';
+      renderizarHistorial();
+    };
+
+    window.exportarHistorialCSV = function() {
+      const filas = [['ID', 'Fecha', 'Miembro', 'Equipo', 'Tipo', 'ID Implicado', 'Estado', 'Revisado Por', 'Observaciones/Motivo']];
+      window.appState.actuaciones.forEach(a => {
+        filas.push([
+          a.codigoId,
+          formatearFechaHora(a.fechaHora),
+          a.miembroNombre,
+          a.equipo,
+          a.tipo,
+          a.idImplicado,
+          a.estado,
+          a.revisadoPor || '',
+          (a.motivoInvalidacion || a.observaciones || '').replace(/[\r\n]+/g, ' ')
+        ]);
+      });
+      const csv = filas.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `historial_az_${formatearFechaISO(new Date())}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    };
+
+    window.renderizarTablaStaff = function() {
+      const tbody = document.getElementById('tabla-staff-body');
+      if (!tbody) return;
+
+      const actor = window.appState.usuarioActual;
+      const filtroEquipo = document.getElementById('filtro-equipo-tabla-staff')?.value || 'TODOS';
+      const rangosOrdenados = ['AZ-T', 'AZ', 'SUB.AZ', 'LID.AZ', 'AUX.AZ', 'ADM.AZ', 'RESP.AZ', 'DIRECTIVA'];
+
+      const lista = window.appState.miembros.filter(m => {
+        if (m.discordId === CUENTA_00_DISCORD_ID && (!actor || actor.discordId !== CUENTA_00_DISCORD_ID)) return false;
+        if (actor && !puedeGestionarEquiposGlobales(actor) && m.equipo !== actor.equipo) return false;
+        if (filtroEquipo !== 'TODOS' && m.equipo !== filtroEquipo) return false;
+        return true;
+      }).sort((a, b) => nivelRango(b.rango) - nivelRango(a.rango));
+
+      if (lista.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-gray-500 text-xs">No hay miembros en este filtro.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = lista.map(m => {
+        const editable = puedeGestionarMiembro(actor, m);
+        const rangosDisponibles = actor
+          ? rangosOrdenados.filter(r => nivelRango(r) < nivelRango(actor.rango))
+          : [];
+
+        return `
+          <tr class="hover:bg-gray-800/40">
+            <td class="py-3 px-4 font-semibold text-white flex items-center gap-2.5">
+              <img src="${m.avatarUrl || construirUrlAvatarDiscord(m.discordId, null)}" class="w-7 h-7 rounded-full border border-gray-600" />
+              <span>${m.nombre}</span>
+            </td>
+            <td class="py-3 px-3 text-xs text-gray-300">
+              <div>@${m.discordUser}</div>
+              <div class="font-mono text-[11px] text-gray-500">${m.discordId}</div>
+            </td>
+            <td class="py-3 px-3 text-xs">
+              ${editable && puedeGestionarEquiposGlobales(actor) ? `
+                <select onchange="cambiarEquipoMiembro('${m.discordId}', this.value)" class="bg-[#111827] border border-gray-600 rounded-lg px-2 py-1 text-xs text-emerald-400 font-semibold">
+                  <option value="AZ_Alpha" ${m.equipo === 'AZ_Alpha' ? 'selected' : ''}>AZ_Alpha</option>
+                  <option value="AZ_Delta" ${m.equipo === 'AZ_Delta' ? 'selected' : ''}>AZ_Delta</option>
+                  <option value="AZ_Omega" ${m.equipo === 'AZ_Omega' ? 'selected' : ''}>AZ_Omega</option>
+                  <option value="GLOBAL" ${m.equipo === 'GLOBAL' ? 'selected' : ''}>GLOBAL</option>
+                </select>
+              ` : `<span class="text-emerald-400 font-semibold">${m.equipo}</span>`}
+            </td>
+            <td class="py-3 px-3 text-xs">
+              ${editable ? `
+                <select onchange="cambiarRangoMiembro('${m.discordId}', this.value)" class="bg-[#111827] border border-gray-600 rounded-lg px-2 py-1 text-xs text-[#8ea1ff] font-bold">
+                  ${rangosDisponibles.map(r => `<option value="${r}" ${m.rango === r ? 'selected' : ''}>${r}</option>`).join('')}
+                </select>
+              ` : `<span class="px-2.5 py-1 rounded-lg bg-[#5865F2]/15 text-[#8ea1ff] font-bold">${m.rango}</span>`}
+            </td>
+            <td class="py-3 px-3 text-center">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${m.verificado ? 'bg-[#22C55E]/15 text-[#22C55E]' : 'bg-[#F59E0B]/15 text-[#F59E0B]'}">
+                ${m.verificado ? 'Verificado' : 'Pendiente'}
+              </span>
+            </td>
+            <td class="py-3 px-4 text-right space-x-1.5">
+              ${editable ? `
+                <button type="button" onclick="alternarVerificacionMiembro('${m.discordId}')" title="Cambiar verificación" class="p-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs">
+                  <i class="fa-solid fa-user-check"></i>
+                </button>
+                <button type="button" onclick="eliminarMiembroStaff('${m.discordId}')" title="Eliminar miembro" class="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/25 text-red-400 text-xs">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              ` : `<span class="text-[11px] text-gray-500 italic">Protegido</span>`}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    // =========================================================================
+    // VISOR DE PRUEBAS ADJUNTAS, MODALES Y NOTIFICACIONES TOAST
+    // =========================================================================
+    window.verPruebaAdjunta = function(docId) {
+      const act = window.appState.actuaciones.find(a => a.id === docId);
+      if (!act) return;
+
+      const modal = document.getElementById('media-viewer-modal');
+      const title = document.getElementById('media-viewer-title');
+      const body = document.getElementById('media-viewer-body');
+
+      title.textContent = `Prueba ${act.codigoId} — ${act.pruebaNombre || 'Archivo adjunto'}`;
+      if (act.pruebaDataUrl) {
+        if (act.pruebaTipo && act.pruebaTipo.startsWith('video/')) {
+          body.innerHTML = `<video src="${act.pruebaDataUrl}" controls autoplay class="max-h-[70vh] w-auto rounded-lg"></video>`;
+        } else {
+          body.innerHTML = `<img src="${act.pruebaDataUrl}" alt="Prueba" class="max-h-[70vh] w-auto object-contain rounded-lg" />`;
+        }
+      } else {
+        body.innerHTML = `<p class="text-xs text-gray-400">No hay vista previa disponible para este registro.</p>`;
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.cerrarVisorPrueba = function() {
+      const modal = document.getElementById('media-viewer-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.getElementById('media-viewer-body').innerHTML = '';
+    };
+
+    let accionModalConfirmar = null;
+
+    function abrirModal({ titulo, descripcion, mostrarInput = false, labelInput = '', textoConfirmar = 'Confirmar', onConfirm }) {
+      document.getElementById('modal-title').textContent = titulo;
+      document.getElementById('modal-desc').textContent = descripcion;
+      document.getElementById('modal-confirm-btn').textContent = textoConfirmar;
+
+      const inputWrap = document.getElementById('modal-input-wrapper');
+      const inputEl = document.getElementById('modal-input');
+      inputEl.value = '';
+      if (mostrarInput) {
+        inputWrap.classList.remove('hidden');
+        document.getElementById('modal-input-label').textContent = labelInput;
+      } else {
+        inputWrap.classList.add('hidden');
+      }
+
+      accionModalConfirmar = onConfirm;
+      const modal = document.getElementById('custom-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    window.cerrarModal = function() {
+      const modal = document.getElementById('custom-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      accionModalConfirmar = null;
+    };
+
+    document.getElementById('modal-confirm-btn')?.addEventListener('click', async () => {
+      if (!accionModalConfirmar) {
+        cerrarModal();
+        return;
+      }
+      const val = document.getElementById('modal-input').value;
+      const ok = await accionModalConfirmar(val);
+      if (ok !== false) cerrarModal();
+    });
+
+    function mostrarToast(mensaje, tipo = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const colores = {
+        success: 'bg-[#111827] border-[#22C55E] text-white',
+        error: 'bg-[#111827] border-[#EF4444] text-white',
+        warning: 'bg-[#111827] border-[#F59E0B] text-white',
+        info: 'bg-[#111827] border-[#5865F2] text-white'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto border-l-4 ${colores[tipo] || colores.info} px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold flex items-center justify-between gap-3 transition-all`;
+      toast.innerHTML = `<span>${mensaje}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.remove();
+      }, 4000);
+    }
+
+    // =========================================================================
+    // INICIALIZACIÓN AL CARGAR LA PÁGINA
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', async () => {
+      rellenarInputsOAuth();
+      await inicializarFirebase();
+      await procesarCallbackDiscordOAuth();
+
+      const savedDiscordId = localStorage.getItem('az_session_discord_id');
+      if (savedDiscordId && !window.appState.usuarioActual) {
+        await simularPerfilDiscord(savedDiscordId);
+      }
+    });
+  </script>
+</body>
+</html>
